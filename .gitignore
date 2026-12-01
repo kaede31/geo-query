@@ -1,0 +1,14 @@
+/.geo-publisher/
+/.env
+/.geo-query/
+/.work/
+/.venv/
+/outputs/
+/.agents/skills/geo-query/
+/.agents/skills/geo-query-config/
+/.agents/skills/geo-query-report/
+/.codebuddy/skills/geo-query/
+/.codebuddy/skills/geo-query-config/
+/.codebuddy/skills/geo-query-report/
+__pycache__/
+*.egg-info/

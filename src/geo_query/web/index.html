@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GEO 问数台配置</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <h1>GEO 问数台配置</h1>
+        <p id="workspace" class="workspace">正在读取工作区</p>
+      </div>
+    </header>
+
+    <p id="global-message" class="message" role="status" hidden></p>
+
+    <section class="panel usage-guide" aria-labelledby="usage-heading">
+      <h2 id="usage-heading">使用指南</h2>
+
+      <details class="guide-item" open>
+        <summary>首次使用</summary>
+        <div class="guide-content">
+          <ol>
+            <li><strong>安装到工作区。</strong> 打开准备用来问数的本机工作区，把项目的 GitHub 地址发给 AI，并说「把 GEO 问数台安装到当前工作区，并打开配置台」。安装包包含三个 Skill。</li>
+            <li><strong>登录 Winndoo GEO。</strong> 输入平台登录邮箱和密码，点击「保存并连接」。连接成功后即可查询 Winndoo 数据。</li>
+            <li><strong>添加常用项目。</strong> 点击「添加项目」，搜索并勾选常查的项目，再点击「加入项目」。临时查询也可在对话里直接指定项目名。</li>
+            <li><strong>关联发布源。</strong> 在已接入发布表的工作区，找到对应项目，在「关联发布源」列选择发布表里的项目名，就可以查该项目的发布记录。</li>
+          </ol>
+        </div>
+      </details>
+
+      <details class="guide-item">
+        <summary>调用 Skill</summary>
+        <div class="guide-content">
+          <p>从安装项目的本机工作区发起对话。选择「问数台配置」打开配置台，选择「GEO 问数台」查询数据，选择「问数台报告」生成报告。</p>
+          <ul>
+            <li><strong>Codex</strong> · 在输入框输入 <code>$</code>，从列表选中 Skill，再填写需求。</li>
+            <li><strong>WorkBuddy</strong> · 在本地任务的输入框输入 <code>/</code> 打开技能列表，选中已安装的 Skill，再填写需求。</li>
+            <li><strong>豆包工作</strong> · 在桌面端的任务对话框打开「更多技能」，选中已可用的 Skill，再填写需求。</li>
+          </ul>
+          <p class="guide-note">本项目的三个 Skill 在 WorkBuddy 和豆包工作中的工作区识别和运行仍需实测。</p>
+          <p>以下是 Codex 示例。其他客户端选好对应 Skill 后，可以发送相同的需求文字。</p>
+          <ul class="guide-examples">
+            <li><code>$geo-query-config 打开问数台配置台。</code></li>
+            <li><code>$geo-query 查「项目名称」上周在 DeepSeek 的回答和引用信源。</code></li>
+            <li><code>$geo-query 列出「项目名称」上个月的发布记录，带上发布时间和链接。</code></li>
+            <li><code>$geo-query-report 用模板 A 生成「项目名称」上个月的发布分析 HTML 报告。</code></li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="guide-item">
+        <summary>用模板生成报告</summary>
+        <div class="guide-content">
+          <ol>
+            <li>把适配问数台的 HTML 模板放到当前工作区的 <code>templates</code> 目录。</li>
+            <li>调用「问数台报告」时，写清项目、日期范围、报告类型和模板文件。</li>
+            <li>生成的 HTML 默认存到工作区的 <code>outputs</code> 目录，打开对应文件即可查看。</li>
+          </ol>
+          <p>模板 A、B、C 是示例名称。制作模板时，可以提供一份填过数据的 HTML 样稿，以及每个区块的取数口径和分析要求。</p>
+          <ul class="guide-examples">
+            <li><code>$geo-query-report 用模板 A（templates/A.html）生成「项目名称」上个月的发布分析报告。</code></li>
+            <li><code>$geo-query-report 用模板 B（templates/B.html）生成「项目名称」上周的效果分析报告。</code></li>
+            <li><code>$geo-query-report 用模板 C（templates/C.html）生成「项目名称」上个月的发布分析报告，同时结合发布记录和 Winndoo 监测数据。</code></li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="winndoo-heading">
+      <div class="panel-heading">
+        <h2 id="winndoo-heading">Winndoo GEO 登录</h2>
+        <span id="winndoo-status" class="status">待连接</span>
+      </div>
+      <form id="winndoo-form" class="form">
+        <label>登录邮箱
+          <input name="email" type="email" autocomplete="username" required>
+        </label>
+        <label>密码
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="actions">
+          <button id="winndoo-save" type="submit" class="primary">保存并连接</button>
+        </div>
+        <p id="winndoo-message" class="message" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section class="panel favorites" aria-labelledby="favorites-heading">
+      <div class="panel-heading">
+        <h2 id="favorites-heading">常用项目</h2>
+        <button id="favorite-add" type="button" class="primary" disabled>添加项目</button>
+      </div>
+      <p id="favorites-empty" class="hint">正在读取常用项目…</p>
+      <table id="favorites-table" class="favorites-table" aria-labelledby="favorites-heading" hidden>
+        <colgroup>
+          <col>
+          <col class="favorite-number-column">
+          <col class="favorite-publication-column">
+          <col class="favorite-action-column">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Winndoo 项目</th>
+            <th scope="col">项目编号</th>
+            <th scope="col">关联发布源</th>
+            <th scope="col">操作</th>
+          </tr>
+        </thead>
+        <tbody id="favorites-list"></tbody>
+      </table>
+      <p id="favorites-message" class="message" role="status" hidden></p>
+    </section>
+  </main>
+
+  <dialog id="project-picker" class="picker" aria-labelledby="picker-title">
+    <form id="picker-form" class="picker-form">
+      <h2 id="picker-title">添加项目</h2>
+      <fieldset id="picker-controls" class="picker-controls" disabled>
+        <label class="picker-search">
+          搜索 Winndoo 项目
+          <input id="picker-search" type="search" placeholder="输入项目名称或编号" autocomplete="off" autofocus>
+        </label>
+        <ul id="picker-options" class="picker-options" role="list" aria-label="项目搜索结果"></ul>
+        <p id="picker-empty" class="hint" role="status" hidden></p>
+      </fieldset>
+      <p id="picker-message" class="message" role="status" hidden></p>
+      <div class="picker-footer">
+        <p id="picker-count" class="hint" aria-live="polite"></p>
+        <div class="actions">
+          <button id="picker-cancel" type="button">取消</button>
+          <button id="picker-confirm" type="submit" class="primary" disabled>加入项目</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="publication-menu" class="publication-menu" hidden>
+    <input id="publication-search" type="search" aria-label="搜索发布表项目" placeholder="搜索发布表项目" autocomplete="off">
+    <ul id="publication-options" class="publication-options" role="list" aria-label="发布表项目"></ul>
+    <p id="publication-empty" class="hint" role="status" hidden></p>
+    <p id="publication-message" class="message" role="status" hidden></p>
+    <button id="publication-clear" type="button" class="publication-clear" hidden>取消匹配</button>
+  </div>
+
+  <template id="favorite-template">
+    <tr class="favorite-project">
+      <th scope="row" class="project-name"></th>
+      <td class="project-number"></td>
+      <td>
+        <div class="favorite-match">
+          <button type="button" class="favorite-mapping" aria-controls="publication-menu" aria-expanded="false">
+            <span class="favorite-mapping-label"></span>
+          </button>
+        </div>
+      </td>
+      <td class="favorite-actions"><button type="button" class="favorite-remove">移出</button></td>
+    </tr>
+  </template>
+
+  <template id="picker-option-template">
+    <li class="picker-option">
+      <label>
+        <input type="checkbox" name="choice">
+        <span class="option-info">
+          <span class="project-name"></span>
+          <small class="project-number"></small>
+        </span>
+        <span class="option-status" hidden>已加入</span>
+      </label>
+    </li>
+  </template>
+</body>
+</html>

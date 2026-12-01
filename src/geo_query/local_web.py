@@ -1,0 +1,204 @@
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import requests
+from filelock import FileLock, Timeout
+from flask import Flask, abort, jsonify, request, send_from_directory
+from werkzeug.exceptions import HTTPException
+from werkzeug.serving import WSGIRequestHandler, make_server
+
+from .errors import GeoError
+from .service import QueryService
+from .state import Settings, write_json
+
+
+WEB_DIRECTORY = Path(__file__).with_name("web")
+IDLE_SECONDS = 1800
+
+
+class QuietRequestHandler(WSGIRequestHandler):
+    def log_request(self, code="-", size="-"):
+        return
+
+
+def start_config(settings: Settings, open_browser: bool = True) -> dict:
+    settings.directory.mkdir(parents=True, exist_ok=True)
+    session_file = settings.directory / "configuration.json"
+    launch_lock = FileLock(str(settings.directory / "configuration.lock"), timeout=14)
+    try:
+        with launch_lock:
+            session = read_session(session_file)
+            if not active_session(settings, session):
+                invitation = secrets.token_urlsafe(24)
+                command = [sys.executable]
+                if not getattr(sys, "frozen", False):
+                    command.extend(("-m", "geo_query"))
+                command.extend(("--workspace", str(settings.workspace), "_serve-config", invitation))
+                child = subprocess.Popen(
+                    command,
+                    cwd=settings.workspace,
+                    creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                deadline = time.monotonic() + 12
+                while time.monotonic() < deadline:
+                    if child.poll() is not None:
+                        raise GeoError("config_launch_failed", "本机配置页启动失败。")
+                    session = read_session(session_file)
+                    if session.get("invitation") == invitation and active_session(settings, session):
+                        break
+                    time.sleep(0.12)
+                else:
+                    raise GeoError("config_launch_failed", "本机配置页启动超时。")
+    except Timeout as exc:
+        raise GeoError("config_busy", "配置页正在启动，请稍后重试。") from exc
+
+    url = session["url"]
+    if open_browser:
+        os.startfile(url)
+    return {"status": "configuration_open", "url": url, "workspace": str(settings.workspace)}
+
+
+def read_session(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except FileNotFoundError:
+        return {}
+
+
+def active_session(settings: Settings, session: dict) -> bool:
+    url = session.get("url", "")
+    if session.get("executable") != sys.executable or not re.fullmatch(
+        r"http://127\.0\.0\.1:\d{1,5}/[A-Za-z0-9_-]+/", url
+    ):
+        return False
+    with requests.Session() as connection:
+        connection.trust_env = False
+        try:
+            response = connection.get(f"{url}health", timeout=0.6, allow_redirects=False)
+        except requests.RequestException:
+            return False
+    return response.ok and response.text == settings.workspace_key
+
+
+def serve_config(settings: Settings, invitation: str, port: int = 0) -> None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32}", invitation):
+        raise GeoError("invalid_invitation", "请使用问数台命令打开配置页。")
+    service = QueryService(settings)
+    app = Flask(__name__, static_folder=None)
+    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
+    root = f"/{invitation}"
+    origin = ""
+    last_request = time.monotonic()
+
+    @app.before_request
+    def check_request():
+        nonlocal last_request
+        if request.host != urlsplit(origin).netloc:
+            abort(403)
+        if request.method == "POST":
+            if request.headers.get("Origin") != origin or not request.is_json:
+                abort(403)
+        if request.path.startswith(f"{root}/") and request.path != f"{root}/health":
+            last_request = time.monotonic()
+
+    @app.after_request
+    def response_headers(response):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        )
+        return response
+
+    @app.errorhandler(GeoError)
+    def handle_geo_error(exc):
+        return jsonify(ok=False, code=exc.code, message=str(exc)), 400
+
+    @app.errorhandler(HTTPException)
+    def handle_http_error(exc):
+        return jsonify(ok=False, code="invalid_request", message="配置页无法处理这个请求。"), exc.code
+
+    @app.get(f"{root}/")
+    def index():
+        return send_from_directory(WEB_DIRECTORY, "index.html")
+
+    @app.get(f"{root}/<asset>")
+    def static_asset(asset):
+        if asset not in ("app.js", "style.css"):
+            abort(404)
+        return send_from_directory(WEB_DIRECTORY, asset)
+
+    @app.get(f"{root}/health")
+    def health():
+        return settings.workspace_key
+
+    @app.get(f"{root}/api/settings")
+    def current_settings():
+        return jsonify(ok=True, data=service.status())
+
+    @app.post(f"{root}/api/winndoo")
+    def save_winndoo():
+        return jsonify(ok=True, data=service.save_winndoo(request_object()))
+
+    @app.get(f"{root}/api/projects")
+    def projects():
+        return jsonify(ok=True, data=service.projects())
+
+    @app.get(f"{root}/api/feishu-projects")
+    def feishu_projects():
+        return jsonify(ok=True, data=service.feishu_project_catalog())
+
+    @app.post(f"{root}/api/feishu-projects")
+    def refresh_feishu_projects():
+        return jsonify(ok=True, data=service.refresh_feishu_project_catalog())
+
+    @app.post(f"{root}/api/favorites")
+    def add_favorites():
+        return jsonify(ok=True, data=service.add_favorites(request_object()))
+
+    @app.post(f"{root}/api/favorites/remove")
+    def remove_favorite():
+        return jsonify(ok=True, data=service.remove_favorite(request_object()))
+
+    @app.post(f"{root}/api/favorites/mapping")
+    def save_project_mapping():
+        return jsonify(ok=True, data=service.save_project_mapping(request_object()))
+
+    server = make_server("127.0.0.1", port, app, threaded=True, request_handler=QuietRequestHandler)
+    origin = f"http://127.0.0.1:{server.server_port}"
+    session_file = settings.directory / "configuration.json"
+    write_json(
+        session_file,
+        {"invitation": invitation, "url": f"{origin}{root}/", "executable": sys.executable},
+    )
+
+    def stop_when_idle():
+        while time.monotonic() - last_request < IDLE_SECONDS:
+            time.sleep(5)
+        server.shutdown()
+
+    threading.Thread(target=stop_when_idle, daemon=True).start()
+    try:
+        server.serve_forever()
+    finally:
+        if read_session(session_file).get("invitation") == invitation:
+            session_file.unlink(missing_ok=True)
+
+
+def request_object() -> dict:
+    values = request.get_json()
+    if not isinstance(values, dict):
+        raise GeoError("invalid_request", "配置数据应当是 JSON 对象。")
+    return values

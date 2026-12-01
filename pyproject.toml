@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geo-query"
+version = "0.1.0"
+description = "GEO 问数台的 Windows 本机程序"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "filelock>=3.16,<4",
+    "Flask>=3.1,<4",
+    "Jinja2>=3.1,<4",
+    "pywin32>=308; sys_platform == 'win32'",
+    "requests>=2.32,<3",
+    "tzdata>=2025.2",
+]
+
+[project.scripts]
+geo-query = "geo_query.cli:main"
+
+[dependency-groups]
+build = ["PyInstaller>=6.16,<7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+geo_query = ["web/*.html", "web/*.css", "web/*.js"]

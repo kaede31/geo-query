@@ -1,0 +1,3 @@
+interface:
+  display_name: "问数台配置"
+  short_description: "打开本机配置页，保存 Winndoo 登录并管理常用项目"
