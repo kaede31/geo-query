@@ -4,7 +4,7 @@
 
 ## 安装到工作区
 
-把公开 GitHub 仓库地址发给当前 AI Agent，并告诉它「把 GEO 问数台安装到当前 Windows 工作区」。Agent 获取仓库后，按当前客户端运行安装脚本。
+在目标 Windows 工作区，把公开 GitHub 仓库链接交给助手，并说「把 GEO 问数台安装到当前工作区，并打开配置台」。
 
 | 客户端 | 工作区 Skill 位置 |
 | --- | --- |
@@ -18,7 +18,9 @@
 .\install.ps1 -Client Codex -Workspace 'D:\My GEO Workspace'
 ~~~
 
-WorkBuddy 使用 -Client WorkBuddy。豆包工作使用 -Client Doubao，并通过 -ProjectSkillPath 指定该客户端已验证的项目级 Skill 目录，路径相对于工作区。安装脚本从同一发布包读取三个 Skill 和 Windows x64 程序，并验证发布包的 SHA-256。已有本地发布包可以用 PackagePath 指定。
+WorkBuddy 使用 -Client WorkBuddy。豆包工作使用 -Client Doubao，并通过 -ProjectSkillPath 指定该客户端已验证的项目级 Skill 目录，路径相对于工作区。
+
+在克隆的仓库目录运行安装脚本，脚本会从 GitHub Releases 下载并校验安装包，再安装三个 Skill、Windows x64 程序及内置报告模板。使用已下载的安装包时，传入 `-PackagePath` 指定文件路径。
 
 在识别当前工作区 Skill 的客户端中，可分别调用这三个入口。Codex 使用 GEO 问数台、问数台配置、问数台报告的显示名称。其他客户端的界面可能显示相应标识 geo-query、geo-query-config 或 geo-query-report。
 
@@ -50,7 +52,21 @@ WorkBuddy 使用 -Client WorkBuddy。豆包工作使用 -Client Doubao，并通�
 
 查询接受 Winndoo 项目编号或完整名称以及闭区间日期。通过 --source 选择 winndoo、feishu 或 both。Winndoo 的 --detail 支持 tasks、answers、sources 和 all，并可按平台及提问筛选。飞书结果按已保存的项目名称和日期读取带有效发布链接的记录。需要保留完整明细时，使用 --output 保存工作区内的 JSON 文件。
 
-## HTML 报告模板
+## GEO发布分析报告
+
+在 Codex 的对话输入框输入 `$geo-query-report 帮我生成「项目名称」的 GEO发布分析报告。` 本机命令如下。
+
+~~~powershell
+& .\.geo-query\run.ps1 report --type content-tracking-report --project '项目全名'
+~~~
+
+省略日期时，报告查询截至最新有记录的监测日的最近 30 天，默认显示最近 7 天，可切换最近 15 天和最近一个月。指定日期时，追加 `--from YYYY-MM-DD --to YYYY-MM-DD`。
+
+配置页的「使用指南」中也可以查看调用示例。
+
+发布资产按截至周期结束日的有效发布链接去重。引用匹配使用同注册根域名和至少 80% 的标题相似度，取各平台每天最后一轮有结果的监测。
+
+## 自定义 HTML 报告模板
 
 将发布分析和效果分析的 HTML 模板分别放到 templates/publication.html 和 templates/effect.html，也可以用 --template 指定工作区内的模板。报告程序用 Jinja 渲染 HTML 并提供 report 变量，包含 project、from、to、sources、title 和 generated_at。前端图表可使用 {{ report | tojson }} 获取结构化数据。
 

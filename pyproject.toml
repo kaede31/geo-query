@@ -13,7 +13,9 @@ dependencies = [
     "Flask>=3.1,<4",
     "Jinja2>=3.1,<4",
     "pywin32>=308; sys_platform == 'win32'",
+    "rapidfuzz>=3.14,<4",
     "requests>=2.32,<3",
+    "tldextract>=5.3,<6",
     "tzdata>=2025.2",
 ]
 
@@ -27,4 +29,4 @@ build = ["PyInstaller>=6.16,<7"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-geo_query = ["web/*.html", "web/*.css", "web/*.js"]
+geo_query = ["web/*.html", "web/*.css", "web/*.js", "reports/content-tracking/*"]

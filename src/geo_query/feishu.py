@@ -172,9 +172,14 @@ def article_link(value: Any) -> str:
 
 
 def published_date(value: Any) -> date | None:
+    result = publication_timestamp(value)
+    return result.date() if result is not None else None
+
+
+def publication_timestamp(value: Any) -> datetime | None:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         try:
-            return datetime.fromtimestamp(value / 1000, CHINA_TIME).date()
+            return datetime.fromtimestamp(value / 1000, CHINA_TIME)
         except (OSError, OverflowError, ValueError):
             return None
     text = text_value(value)
@@ -185,8 +190,8 @@ def published_date(value: Any) -> date | None:
     except ValueError:
         for pattern in ("%Y/%m/%d", "%Y/%m/%d %H:%M", "%Y/%m/%d %H:%M:%S", "%Y年%m月%d日"):
             try:
-                return datetime.strptime(text, pattern).date()
+                return datetime.strptime(text, pattern).replace(tzinfo=CHINA_TIME)
             except ValueError:
                 continue
         return None
-    return result.astimezone(CHINA_TIME).date() if result.tzinfo else result.date()
+    return result.astimezone(CHINA_TIME) if result.tzinfo else result.replace(tzinfo=CHINA_TIME)

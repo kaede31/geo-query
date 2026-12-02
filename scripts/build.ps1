@@ -21,6 +21,7 @@ $geoBinaryDirectory = Join-Path $geoBuildDirectory 'dist'
 $geoPackageDirectory = Join-Path $geoBuildDirectory 'package'
 $geoSourceDirectory = Join-Path $geoRoot 'src'
 $geoWebDirectory = Join-Path $geoSourceDirectory 'geo_query\web'
+$geoReportsDirectory = Join-Path $geoSourceDirectory 'geo_query\reports'
 New-Item -ItemType Directory -Path $geoPackageDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
@@ -32,6 +33,8 @@ $geoInstallerArgs = @(
     '--workpath', (Join-Path $geoBuildDirectory 'work'),
     '--specpath', $geoBuildDirectory,
     '--add-data', "$($geoWebDirectory):geo_query/web",
+    '--add-data', "$($geoReportsDirectory):geo_query/reports",
+    '--collect-data', 'tldextract',
     '--collect-data', 'tzdata',
     '--hidden-import', 'win32timezone',
     (Join-Path $geoSourceDirectory 'geo_query\__main__.py')

@@ -6,13 +6,16 @@ from pathlib import Path
 from jinja2 import FileSystemLoader, StrictUndefined, TemplateError, select_autoescape
 from jinja2.sandbox import SandboxedEnvironment
 
+from .content_tracking import REPORT_KIND
 from .errors import GeoError
 
 
 REPORT_TYPES = {
     "publication": {"name": "发布分析", "source": "feishu", "detail": "tasks"},
     "effect": {"name": "效果分析", "source": "winndoo", "detail": "all"},
+    REPORT_KIND: {"name": "GEO发布分析报告", "source": "both", "detail": "sources"},
 }
+CONTENT_TEMPLATE = Path(__file__).with_name("reports") / "content-tracking" / "report.html"
 
 
 def workspace_path(workspace: Path, relative: Path) -> Path:

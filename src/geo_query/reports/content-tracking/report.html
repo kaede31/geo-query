@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ report.title }}</title>
+  <style>{% include 'report.css' %}</style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 18 18" focusable="false">
+          <path d="M4 14V10 M9 14V7 M14 14V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </span>
+      GEO发布分析报告
+    </span>
+    <div class="actions">
+      <button id="import-button" type="button">导入数据</button>
+      <input id="import-data" type="file" accept=".json,application/json" hidden>
+      <button id="download-data" type="button">下载数据</button>
+      <button id="print-report" type="button">打印 / PDF</button>
+    </div>
+  </header>
+  <main class="content-page">
+    <header class="project-header">
+      <div>
+        <div class="muted" id="project-organization"></div>
+        <h1 id="project-name">{{ report.project.name }}</h1>
+        <p id="project-description" hidden></p>
+      </div>
+      <div class="report-stamp">
+        <span id="demo-badge" class="badge" hidden>示例数据</span>
+        <p id="generated-at"></p>
+      </div>
+    </header>
+    <nav class="report-nav" aria-label="报告导航">
+      <a href="#overview">全平台内容追踪</a>
+      <a href="#media">媒体效果</a>
+      <a href="#platforms">平台表现</a>
+      <a href="#ledger">发布资产明细</a>
+    </nav>
+    <form id="period-form" class="filters">
+      <div class="presets" aria-label="快捷监测周期">
+        <button type="button" data-days="7" aria-pressed="false">最近 7 天</button>
+        <button type="button" data-days="15" aria-pressed="false">最近 15 天</button>
+        <button type="button" data-days="30" aria-pressed="false">最近一个月</button>
+      </div>
+      <div class="date-controls">
+        <label>监测开始<input id="from" type="date" required></label>
+        <span aria-hidden="true">—</span>
+        <label>监测结束<input id="to" type="date" required></label>
+        <button class="primary" type="submit">查看</button>
+      </div>
+    </form>
+    <p id="coverage-note" class="muted"></p>
+    <div id="error" class="notice error" role="alert" hidden></div>
+    <div id="notices" aria-live="polite"></div>
+    <section id="overview" class="panel" aria-labelledby="overview-heading">
+      <header class="panel-header">
+        <div>
+          <h2 id="overview-heading">全平台内容追踪
+            <button class="help" type="button" data-help="发布链接与引用来源的注册根域名须相同，规范化后的标题相似度须达到 80%。同一来源有多个匹配时，明细保留所有候选并标记。" aria-label="查看引用匹配口径">ⓘ</button>
+          </h2>
+          <p>按发布链接统计截至监测结束日的全部已发布内容。</p>
+        </div>
+        <span id="period-label" class="muted"></span>
+      </header>
+      <div id="summary" class="chain"></div>
+    </section>
+    <div id="sources" class="sources" aria-label="数据来源"></div>
+    <section id="media" class="panel" aria-labelledby="media-heading">
+      <header class="panel-header">
+        <h2 id="media-heading">媒体效果</h2>
+        <span id="media-count" class="muted"></span>
+      </header>
+      <div class="scroll" role="region" aria-label="媒体效果表" tabindex="0">
+        <table class="media-table">
+          <thead>
+            <tr>
+              <th scope="col">排名</th><th scope="col">域名</th><th scope="col">站点名称</th>
+              <th scope="col">发布资产</th><th scope="col">引用资产</th><th scope="col">引用率</th>
+              <th scope="col">引用平台</th><th scope="col">首次引用</th><th scope="col">最近引用</th>
+            </tr>
+          </thead>
+          <tbody id="media-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="platforms" class="panel" aria-labelledby="platform-heading">
+      <header class="panel-header">
+        <h2 id="platform-heading">平台表现</h2>
+        <span class="muted">按内容链接统计</span>
+      </header>
+      <div class="scroll" role="region" aria-label="平台表现表" tabindex="0">
+        <table class="platform-table">
+          <thead>
+            <tr>
+              <th scope="col">AI 平台</th><th scope="col">发布资产</th><th scope="col">引用资产</th><th scope="col">引用率</th>
+            </tr>
+          </thead>
+          <tbody id="platform-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="ledger" class="panel" aria-labelledby="ledger-heading">
+      <header class="panel-header">
+        <div>
+          <h2 id="ledger-heading">发布资产明细</h2>
+          <p>点开问题，查看对应的回答和引用来源。</p>
+        </div>
+        <span id="ledger-count" class="muted" aria-live="polite"></span>
+      </header>
+      <form id="ledger-form" class="ledger-filters">
+        <select id="media-filter" aria-label="媒体筛选"><option value="">全部媒体</option></select>
+        <select id="detection" aria-label="引用状态">
+          <option value="">全部引用状态</option><option value="detected">已引用</option>
+          <option value="undetected">未发现引用</option>
+        </select>
+        <input id="search" type="search" placeholder="搜索标题、链接、媒体" aria-label="搜索发布内容">
+        <button type="submit">筛选</button>
+        <button id="clear-filters" type="button" class="text-button">清除筛选</button>
+      </form>
+      <div class="scroll" role="region" aria-label="发布资产明细表" tabindex="0">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th scope="col">内容标题 / 媒体</th><th scope="col">发布时间</th>
+              <th scope="col">引用问题数 / 引用回答数
+                <button class="help" type="button" data-help="问题按去掉首尾空格的题目去重，回答按任务编号去重。一个回答命中多条来源时只计一次回答。" aria-label="查看引用计数口径">ⓘ</button>
+              </th>
+              <th scope="col">引用问题</th><th scope="col">引用平台</th><th scope="col">首次引用</th><th scope="col">最近引用</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>
+      <span id="footer-name"></span>
+      <span>首次和最近引用均以当前监测周期为准。“—”表示暂无记录或无法计算。</span>
+    </footer>
+  </main>
+  <dialog id="detail-dialog" aria-labelledby="detail-heading">
+    <header>
+      <h2 id="detail-heading">引用问题详情</h2>
+      <button id="close-dialog" type="button" aria-label="关闭详情">×</button>
+    </header>
+    <div id="detail-body"></div>
+  </dialog>
+  <noscript><p class="notice">请启用 JavaScript 查看报告。</p></noscript>
+  <script>window.REPORT_DATA = {{ report | tojson }};</script>
+  <script>{% include 'metrics.js' %}</script>
+  <script>{% include 'report.js' %}</script>
+</body>
+</html>

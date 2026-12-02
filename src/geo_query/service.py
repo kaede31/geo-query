@@ -7,6 +7,7 @@ from typing import TypeVar
 
 from filelock import FileLock, Timeout
 
+from .content_tracking import MAX_DAYS, collect_citations, collect_monitoring, tracking_report
 from .errors import GeoError, ProviderError
 from .feishu import (
     CHINA_TIME,
@@ -14,7 +15,9 @@ from .feishu import (
     REQUIRED_FIELDS,
     Feishu,
     article_link,
+    field_text,
     publication_fields,
+    publication_timestamp,
     published_date,
     text_value,
 )
@@ -319,7 +322,34 @@ class QueryService:
             result["sources"]["feishu"] = self._publications(selected["id"], start, end)
         return result
 
-    def _publications(self, project_id: str, start: date, end: date) -> dict:
+    def content_tracking(
+        self, project: str, start: date | None, end: date | None,
+        platforms: list[str], prompts: list[str],
+    ) -> dict:
+        if (start is None) != (end is None):
+            raise GeoError("invalid_dates", "请同时提供监测开始日期和结束日期。")
+        if start is not None and end is not None and not 0 <= (end - start).days < MAX_DAYS:
+            raise GeoError("invalid_dates", f"监测开始日期须早于或等于结束日期，最多选择 {MAX_DAYS} 天。")
+        data = self.settings.read()
+        config, _ = self._feishu_config(data, required=True)
+
+        def read_monitoring(api: Winndoo, token: str):
+            selected = select_project(project_options(api.projects(token)), project)
+            publication_project(data, config, selected["id"])
+            details = api.detail(token, selected["id"])
+            options = select_platforms(require_list(details.get("projects"), "Winndoo 项目平台"), platforms)
+            monitoring = collect_monitoring(
+                token, options, published_date(details.get("created_at")), start, end,
+                lambda row: matches_prompt(row, prompts),
+            )
+            return selected, monitoring
+
+        selected, monitoring = self.winndoo_request(read_monitoring)
+        publications = self._publications(selected["id"], None, monitoring.end)
+        citations = self.winndoo_request(lambda _api, token: collect_citations(token, monitoring))
+        return tracking_report(selected, publications, monitoring, citations)
+
+    def _publications(self, project_id: str, start: date | None, end: date) -> dict:
         data = self.settings.read()
         config, user_default = self._feishu_config(data, required=True)
         project = publication_project(data, config, project_id)
@@ -329,37 +359,55 @@ class QueryService:
         missing_links = 0
         with Feishu() as api:
             token = self._feishu_token(api, config, user_default)
+            if start is None:
+                fields = publication_fields(api.fields(token, config["base"], config["table_id"]), fields)
             for item in api.records(token, config["base"], config["table_id"], list(fields.values())):
                 values = require_object(item.get("fields"), "飞书记录字段")
-                if text_value(values.get(fields["project"])) != project:
+                alias = field_text(values.get(fields["project"]))
+                if alias.strip() != project:
                     continue
-                published = published_date(values.get(fields["published_at"]))
+                timestamp = publication_timestamp(values.get(fields["published_at"]))
+                published = timestamp.date() if timestamp is not None else None
                 if published is None:
-                    missing_dates += 1
-                    continue
-                if not start <= published <= end:
+                    if start is not None:
+                        missing_dates += 1
+                        continue
+                elif published > end or (start is not None and published < start):
                     continue
                 link = article_link(values.get(fields["link"]))
                 if not link:
-                    missing_links += 1
+                    if start is not None:
+                        missing_links += 1
                     continue
                 record = {
                     "id": item["record_id"], "project": project,
-                    "published_at": published.isoformat(), "link": link,
+                    "published_at": published.isoformat() if published is not None else None,
+                    "link": link,
                 }
+                if start is None:
+                    record["original_alias"] = alias
+                    record["published_time"] = (
+                        timestamp.isoformat(sep=" ", timespec="seconds")
+                        if timestamp is not None and (timestamp.hour or timestamp.minute or timestamp.second)
+                        else None
+                    )
                 for role, name in fields.items():
                     if role not in REQUIRED_FIELDS:
                         record[role] = text_value(values.get(name))
                 publications.append(record)
-        publications.sort(key=lambda row: row["published_at"])
-        return {
+        publications.sort(key=lambda row: row["published_at"] or "")
+        result = {
             "project": project,
             "url": config["url"],
             "record_count": len(publications),
-            "unreadable_date_rows": missing_dates,
-            "missing_link_rows_in_period": missing_links,
             "records": publications,
         }
+        if start is None:
+            result["snapshot_at"] = datetime.now(CHINA_TIME).isoformat(timespec="seconds")
+        else:
+            result["unreadable_date_rows"] = missing_dates
+            result["missing_link_rows_in_period"] = missing_links
+        return result
 
 
 def collect_winndoo(

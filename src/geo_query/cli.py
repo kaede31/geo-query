@@ -6,9 +6,10 @@ from datetime import date, datetime
 from getpass import getpass
 from pathlib import Path
 
+from .content_tracking import REPORT_KIND
 from .errors import GeoError, ProviderError
 from .local_web import serve_config, start_config
-from .reporting import REPORT_TYPES, report_template, workspace_path, write_report
+from .reporting import CONTENT_TEMPLATE, REPORT_TYPES, report_template, workspace_path, write_report
 from .service import QueryService
 from .state import Settings, write_json
 
@@ -20,7 +21,11 @@ DETAILS = ("tasks", "answers", "sources", "all")
 def main(argv=None) -> int:
     if sys.stdout is not None and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    args = parser().parse_args(argv)
+    command_line = parser()
+    args = command_line.parse_args(argv)
+    if args.command == "report" and args.type != REPORT_KIND:
+        if args.start is None or args.end is None:
+            command_line.error("发布分析和效果分析模板需要同时提供 --from 和 --to。")
     try:
         settings = Settings(args.workspace)
         return run(args, settings)
@@ -84,6 +89,8 @@ def run(args, settings: Settings) -> int:
 
     template = None
     if args.command == "report":
+        if args.type == REPORT_KIND:
+            return content_tracking_report(args, settings, service)
         template = report_template(settings.workspace, args.type, args.template)
         source = args.source or REPORT_TYPES[args.type]["source"]
         detail = args.detail or REPORT_TYPES[args.type]["detail"]
@@ -110,6 +117,27 @@ def run(args, settings: Settings) -> int:
     return 0
 
 
+def content_tracking_report(args, settings: Settings, service: QueryService) -> int:
+    if args.template is not None or args.source not in (None, "both") or args.detail not in (None, "sources", "all"):
+        raise GeoError("invalid_report_options", "GEO发布分析报告使用内置模板和飞书、Winndoo 信源。")
+    path = validated_output(settings, args.output, ".html") if args.output else None
+    data = service.content_tracking(args.project, args.start, args.end, args.platform, args.prompt)
+    if path is None:
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        name = safe_filename(data["project"]["name"]) or "geo-project"
+        path = validated_output(settings, Path("outputs") / f"{name}-{REPORT_KIND}-{stamp}.html", ".html")
+    write_report(CONTENT_TEMPLATE, path, REPORT_KIND, data)
+    output({
+        "status": "report_created",
+        "path": str(path),
+        "project": {"id": data["project"]["id"], "name": data["project"]["name"]},
+        "from": data["period"]["from"],
+        "to": data["period"]["to"],
+        "coverage": data["coverage"],
+    })
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="geo-query", description="GEO 问数台 Windows 本机程序")
     root.add_argument("--workspace", type=Path, default=Path.cwd(), help="安装项目的工作区")
@@ -130,7 +158,7 @@ def parser() -> argparse.ArgumentParser:
     query = commands.add_parser("query", help="查询指定项目和日期范围")
     query_arguments(query, output_type="JSON")
     report = commands.add_parser("report", help="按 HTML 模板生成报告")
-    query_arguments(report, output_type="HTML")
+    query_arguments(report, output_type="HTML", required_dates=False)
     report.add_argument("--type", required=True, choices=REPORT_TYPES, help="报告类型")
     report.add_argument("--template", type=Path, help="工作区内的 HTML 模板路径")
 
@@ -140,10 +168,10 @@ def parser() -> argparse.ArgumentParser:
     return root
 
 
-def query_arguments(command: argparse.ArgumentParser, output_type: str) -> None:
+def query_arguments(command: argparse.ArgumentParser, output_type: str, *, required_dates: bool = True) -> None:
     command.add_argument("--project", required=True, help="Winndoo 项目编号或完整项目名")
-    command.add_argument("--from", dest="start", required=True, type=parse_date, help="开始日期 YYYY-MM-DD")
-    command.add_argument("--to", dest="end", required=True, type=parse_date, help="结束日期 YYYY-MM-DD")
+    command.add_argument("--from", dest="start", required=required_dates, type=parse_date, help="开始日期 YYYY-MM-DD")
+    command.add_argument("--to", dest="end", required=required_dates, type=parse_date, help="结束日期 YYYY-MM-DD")
     command.add_argument("--source", choices=SOURCES, help="数据来源")
     command.add_argument("--detail", choices=DETAILS, help="Winndoo 数据明细")
     command.add_argument("--platform", action="append", default=[], help="Winndoo 平台，可重复指定")

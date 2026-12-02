@@ -25,7 +25,7 @@
         <summary>首次使用</summary>
         <div class="guide-content">
           <ol>
-            <li><strong>安装到工作区。</strong> 打开准备用来问数的本机工作区，把项目的 GitHub 地址发给 AI，并说「把 GEO 问数台安装到当前工作区，并打开配置台」。安装包包含三个 Skill。</li>
+            <li><strong>安装到工作区。</strong> 在目标 Windows 工作区，把公开 GitHub 仓库链接交给助手，并说「把 GEO 问数台安装到当前工作区，并打开配置台」。</li>
             <li><strong>登录 Winndoo GEO。</strong> 输入平台登录邮箱和密码，点击「保存并连接」。连接成功后即可查询 Winndoo 数据。</li>
             <li><strong>添加常用项目。</strong> 点击「添加项目」，搜索并勾选常查的项目，再点击「加入项目」。临时查询也可在对话里直接指定项目名。</li>
             <li><strong>关联发布源。</strong> 在已接入发布表的工作区，找到对应项目，在「关联发布源」列选择发布表里的项目名，就可以查该项目的发布记录。</li>
@@ -48,25 +48,19 @@
             <li><code>$geo-query-config 打开问数台配置台。</code></li>
             <li><code>$geo-query 查「项目名称」上周在 DeepSeek 的回答和引用信源。</code></li>
             <li><code>$geo-query 列出「项目名称」上个月的发布记录，带上发布时间和链接。</code></li>
-            <li><code>$geo-query-report 用模板 A 生成「项目名称」上个月的发布分析 HTML 报告。</code></li>
+            <li><code>$geo-query-report 帮我生成「项目名称」的 GEO发布分析报告。</code></li>
           </ul>
         </div>
       </details>
 
-      <details class="guide-item">
-        <summary>用模板生成报告</summary>
+      <details class="guide-item" id="report-guide">
+        <summary>GEO发布分析报告</summary>
         <div class="guide-content">
           <ol>
-            <li>把适配问数台的 HTML 模板放到当前工作区的 <code>templates</code> 目录。</li>
-            <li>调用「问数台报告」时，写清项目、日期范围、报告类型和模板文件。</li>
-            <li>生成的 HTML 默认存到工作区的 <code>outputs</code> 目录，打开对应文件即可查看。</li>
+            <li>登录 Winndoo，并在「常用项目」的「关联发布源」列选择飞书发布表里对应的项目名称。</li>
+            <li>在 Codex 的对话输入框输入 <code>$geo-query-report 帮我生成「项目名称」的 GEO发布分析报告。</code></li>
+            <li>点击对话返回的报告链接，即可查看结果。</li>
           </ol>
-          <p>模板 A、B、C 是示例名称。制作模板时，可以提供一份填过数据的 HTML 样稿，以及每个区块的取数口径和分析要求。</p>
-          <ul class="guide-examples">
-            <li><code>$geo-query-report 用模板 A（templates/A.html）生成「项目名称」上个月的发布分析报告。</code></li>
-            <li><code>$geo-query-report 用模板 B（templates/B.html）生成「项目名称」上周的效果分析报告。</code></li>
-            <li><code>$geo-query-report 用模板 C（templates/C.html）生成「项目名称」上个月的发布分析报告，同时结合发布记录和 Winndoo 监测数据。</code></li>
-          </ul>
         </div>
       </details>
     </section>
