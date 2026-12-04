@@ -32,7 +32,7 @@ WorkBuddy 使用 -Client WorkBuddy。豆包工作使用 -Client Doubao，并通�
 
 首次在对话调用问数台时会打开配置页。填写 Winndoo 登录邮箱和密码，点击「保存并连接」。登录信息由程序在本机加密保存，访问令牌到期时自动重新登录。Winndoo 连通后即可查询项目。
 
-发布查询支持使用当前 Windows 用户已保存的默认飞书连接。需要设置或更换此工作区的连接时，在安装工作区的 Windows 终端中运行 `& .\.geo-query\run.ps1 config-feishu`，按提示输入 GEO 发布表链接、App ID 和 App Secret。凭据在本机加密保存。也可以运行 `& .\.geo-query\run.ps1 save-feishu-default`，将已保存的飞书连接设为当前 Windows 用户的默认配置。
+在配置页的「飞书发布表」中保存或更换飞书连接。飞书链接和 App ID 已预设，需要更换时可填入新值。App Secret 请向开发者获取，应用凭据在本机加密保存。发布查询也支持使用当前 Windows 用户已保存的默认飞书连接。运行 `& .\.geo-query\run.ps1 save-feishu-default` 可将当前连接设为此 Windows 用户的默认配置。
 
 打开目标数据表时复制的 HTTPS 链接可以直接定位到该表。保存连接时，程序自动识别项目名称、链接、发布时间及可用的可选字段。飞书应用需有目标数据表的读取权限以及读取字段和查询记录所需的 API 权限。通过多维表格链接定位数据表时还需列出数据表的 API 权限。知识库链接需要应用有相应节点读取权限。
 

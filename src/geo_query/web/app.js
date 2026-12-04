@@ -2,6 +2,7 @@
 
 const element = (id) => document.getElementById(id);
 const winndooForm = element("winndoo-form");
+const feishuForm = element("feishu-form");
 const favoritesTable = element("favorites-table");
 const favoritesList = element("favorites-list");
 const publicationMenu = element("publication-menu");
@@ -75,6 +76,14 @@ function showSettings(next, fill = false) {
   }
   winndooForm.elements.password.required = !next.winndoo.configured;
   winndooForm.elements.password.placeholder = next.winndoo.configured ? "留空使用已保存的密码" : "";
+
+  const feishuConfigured = next.feishu.configured;
+  const feishuHint = feishuConfigured ? "已保存，留空沿用" : "已预设，留空使用默认值";
+  setBadge("feishu-status", feishuConfigured ? "已连接" : "待连接", feishuConfigured);
+  feishuForm.elements.url.placeholder = feishuHint;
+  feishuForm.elements.app_id.placeholder = feishuHint;
+  feishuForm.elements.app_secret.required = !feishuConfigured;
+  feishuForm.elements.app_secret.placeholder = feishuConfigured ? "已保存，留空沿用" : "";
 }
 
 function values(form) {
@@ -94,6 +103,16 @@ winndooForm.addEventListener("submit", (event) => {
 winndooForm.elements.email.addEventListener("input", () => {
   winndooForm.elements.password.required =
     winndooForm.elements.email.value.trim() !== (settings?.winndoo.email || "");
+});
+
+feishuForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  operate(element("feishu-save"), "feishu-message", async () => {
+    const updated = await api("feishu", values(feishuForm));
+    feishuForm.reset();
+    showSettings(updated);
+    message("feishu-message", "已保存飞书连接。");
+  });
 });
 
 function showFavorites(projects, connected) {
@@ -406,6 +425,7 @@ pickerForm.addEventListener("submit", async (event) => {
 api("settings")
   .then((data) => {
     showSettings(data, true);
+    element("feishu-save").disabled = false;
     if (data.feishu.configured) {
       api("feishu-projects").then((catalog) => {
         if (catalog.needs_refresh) return refreshFeishuCatalog();

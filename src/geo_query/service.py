@@ -11,6 +11,7 @@ from .content_tracking import MAX_DAYS, collect_citations, collect_monitoring, t
 from .errors import GeoError, ProviderError
 from .feishu import (
     CHINA_TIME,
+    DEFAULT_PUBLICATION_APP_ID,
     DEFAULT_PUBLICATION_URL,
     REQUIRED_FIELDS,
     Feishu,
@@ -44,7 +45,6 @@ class QueryService:
             "ready": bool(winndoo),
             "winndoo": {"email": winndoo.get("email", ""), "configured": bool(winndoo)},
             "feishu": {
-                "url": feishu.get("url", DEFAULT_PUBLICATION_URL),
                 "configured": bool(feishu),
                 "uses_local_defaults": user_default,
             },
@@ -62,7 +62,7 @@ class QueryService:
         if defaults:
             return defaults, True
         if required:
-            raise GeoError("feishu_required", "请在本机终端运行 config-feishu 连接 GEO 发布表。")
+            raise GeoError("feishu_required", "请在本机配置页的「飞书发布表」保存连接。")
         return {}, False
 
     def save_current_feishu_as_default(self) -> None:
@@ -70,7 +70,7 @@ class QueryService:
         if not existing:
             if self.settings.read_feishu_defaults():
                 return
-            raise GeoError("feishu_required", "请先在本机终端运行 config-feishu 保存飞书连接。")
+            raise GeoError("feishu_required", "请先在本机配置页保存飞书连接。")
         self.settings.save_feishu_defaults(existing)
 
         def use_defaults(data: dict) -> None:
@@ -181,7 +181,7 @@ class QueryService:
 
         def save(data: dict) -> None:
             if self._feishu_config(data) != (previous, user_default):
-                raise GeoError("settings_changed", "飞书连接已被修改，请重新运行 config-feishu。")
+                raise GeoError("settings_changed", "飞书连接已被修改，请重新填写并保存。")
             data["projects"] = feishu_mappings(data, saved)
             data["mapping_target"] = feishu_target_key(saved)
             data["feishu"] = saved
@@ -190,17 +190,22 @@ class QueryService:
         return self.status()
 
     def _feishu_values(self, values: dict, old: dict, user_default: bool) -> dict:
-        url = required_text(values.get("url"), "GEO 发布表链接")
-        entered_id = values.get("app_id") or ""
+        entered_url = values.get("url", "")
+        entered_id = values.get("app_id", "")
         entered_password = values.get("app_secret")
+        if not isinstance(entered_url, str):
+            raise GeoError("required_input", "请填写飞书发布表链接。")
         if not isinstance(entered_id, str):
             raise GeoError("required_input", "请填写飞书 App ID。")
+        if entered_password is not None and not isinstance(entered_password, str):
+            raise GeoError("required_input", "请填写飞书 App Secret。")
+        url = entered_url.strip() or old.get("url", DEFAULT_PUBLICATION_URL)
         app_id = entered_id.strip()
         if app_id and isinstance(entered_password, str) and entered_password:
             secret = entered_password
         else:
             saved_id = self.settings.unprotect(old["app_id"], user_default=user_default) if old else ""
-            app_id = required_text(app_id or saved_id, "飞书 App ID")
+            app_id = app_id or saved_id or DEFAULT_PUBLICATION_APP_ID
             secret = entered_secret(
                 entered_password, self.settings, old, saved_id == app_id, "app_secret",
                 "飞书 App Secret", user_default=user_default

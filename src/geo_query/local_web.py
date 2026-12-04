@@ -152,6 +152,10 @@ def serve_config(settings: Settings, invitation: str, port: int = 0) -> None:
     def save_winndoo():
         return jsonify(ok=True, data=service.save_winndoo(request_object()))
 
+    @app.post(f"{root}/api/feishu")
+    def save_feishu():
+        return jsonify(ok=True, data=service.save_feishu(request_object()))
+
     @app.get(f"{root}/api/projects")
     def projects():
         return jsonify(ok=True, data=service.projects())

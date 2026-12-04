@@ -19,4 +19,4 @@ description: 为具体 GEO 项目生成 GEO发布分析报告，或按工作区�
 
 指定工作区模板时，按用途使用 `--type publication` 或 `--type effect`，并传入项目和起止日期。默认模板位于工作区的 templates/publication.html 或 templates/effect.html。用户已提供并放入工作区的模板可通过 `--template` 指定。跨来源模板使用 `--source both`，按模板需要选择回答和信源明细。无法确定所指定周期时询问起止日期。
 
-返回可点击的报告链接、打开时显示的日期和监测覆盖范围。报告内容使用查询返回的真实数据。返回 feishu_required 时，请用户在安装工作区的 Windows 终端中运行 `& .\.geo-query\run.ps1 config-feishu`。返回 mapping_required 时，运行 config 打开配置页并请用户在「常用项目」的「关联发布源」列选择对应的项目名称。模板或字段缺失时说明对应条件。
+返回可点击的报告链接、打开时显示的日期和监测覆盖范围。报告内容使用查询返回的真实数据。返回 feishu_required 时，运行 config 打开配置页并请用户在「飞书发布表」中保存连接。返回 mapping_required 时，运行 config 打开配置页并请用户在「常用项目」的「关联发布源」列选择对应的项目名称。模板或字段缺失时说明对应条件。

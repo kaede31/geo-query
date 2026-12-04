@@ -13,6 +13,7 @@ DEFAULT_PUBLICATION_URL = (
     "https://my.feishu.cn/wiki/NT6wwdXhWii6RGkEbtScVXcQnqd"
     "?table=tblSFyjM89uvzVNv&view=vewpRbTEL5"
 )
+DEFAULT_PUBLICATION_APP_ID = "cli_ab87807241fa9bb5"
 FIELD_ROLES = {
     "project": ("项目名称", "项目", "项目名"),
     "link": ("链接", "发布链接", "文章链接"),

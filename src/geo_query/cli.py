@@ -50,9 +50,10 @@ def run(args, settings: Settings) -> int:
         if sys.stdin is None or not sys.stdin.isatty():
             raise GeoError("terminal_required", "请在 Windows 终端中运行 config-feishu 并输入飞书连接信息。")
         current = service.status()["feishu"]
-        url = input(f"GEO 发布表链接（回车使用 {current['url']}） ").strip() or current["url"]
         saved_hint = "（回车使用已保存值）" if current["configured"] else ""
-        app_id = getpass(f"飞书 App ID{saved_hint} ")
+        default_hint = saved_hint or "（回车使用默认值）"
+        url = input(f"GEO 发布表链接{default_hint} ").strip()
+        app_id = getpass(f"飞书 App ID{default_hint} ")
         app_secret = getpass(f"飞书 App Secret{saved_hint} ")
         service.save_feishu({"url": url, "app_id": app_id, "app_secret": app_secret})
         output({"status": "feishu_connected"})

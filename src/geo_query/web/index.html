@@ -27,6 +27,7 @@
           <ol>
             <li><strong>安装到工作区。</strong> 在目标 Windows 工作区，把公开 GitHub 仓库链接交给助手，并说「把 GEO 问数台安装到当前工作区，并打开配置台」。</li>
             <li><strong>登录 Winndoo GEO。</strong> 输入平台登录邮箱和密码，点击「保存并连接」。连接成功后即可查询 Winndoo 数据。</li>
+            <li><strong>连接飞书发布表。</strong> 飞书链接和 App ID 已预设，建议保留默认值。App Secret 请向开发者获取，填写后点击「保存并连接」。</li>
             <li><strong>添加常用项目。</strong> 点击「添加项目」，搜索并勾选常查的项目，再点击「加入项目」。临时查询也可在对话里直接指定项目名。</li>
             <li><strong>关联发布源。</strong> 在已接入发布表的工作区，找到对应项目，在「关联发布源」列选择发布表里的项目名，就可以查该项目的发布记录。</li>
           </ol>
@@ -81,6 +82,28 @@
           <button id="winndoo-save" type="submit" class="primary">保存并连接</button>
         </div>
         <p id="winndoo-message" class="message" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section class="panel feishu-panel" aria-labelledby="feishu-heading">
+      <div class="panel-heading">
+        <h2 id="feishu-heading">飞书发布表</h2>
+        <span id="feishu-status" class="status">待连接</span>
+      </div>
+      <form id="feishu-form" class="form feishu-form" method="post" autocomplete="off">
+        <label>飞书发布表链接
+          <input name="url" type="url" placeholder="已预设，留空使用默认值" spellcheck="false">
+        </label>
+        <label>App ID
+          <input name="app_id" type="text" placeholder="已预设，留空使用默认值" autocapitalize="none" spellcheck="false">
+        </label>
+        <label>App Secret
+          <input name="app_secret" type="password" autocomplete="new-password" required>
+        </label>
+        <div class="actions">
+          <button id="feishu-save" type="submit" class="primary" disabled>保存并连接</button>
+        </div>
+        <p id="feishu-message" class="message" role="status" hidden></p>
       </form>
     </section>
 

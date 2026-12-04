@@ -91,9 +91,12 @@ h2 { font-size: 1.18rem; font-weight: 670; }
 }
 
 .form { display: grid; gap: 15px; }
+.feishu-panel { margin-top: 12px; }
+.feishu-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.feishu-form > .actions, .feishu-form > .message { grid-column: 1 / -1; }
 label { display: grid; gap: 7px; font-size: .87rem; font-weight: 570; min-width: 0; }
 
-input[type="email"], input[type="password"], input[type="search"] {
+.form input, input[type="search"] {
   width: 100%;
   min-height: 40px;
   border: 1px solid #cbd8d2;
@@ -283,6 +286,7 @@ button.publication-clear { color: var(--muted); border-top-color: var(--border);
 
 @media (max-width: 700px) {
   .shell { width: calc(100% - 24px); padding-top: 28px; }
+  .feishu-form { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {
