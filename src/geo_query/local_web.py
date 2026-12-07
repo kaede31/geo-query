@@ -3,7 +3,6 @@ import re
 import secrets
 import subprocess
 import sys
-import threading
 import time
 import webbrowser
 from pathlib import Path
@@ -19,9 +18,10 @@ from .errors import GeoError
 from .service import QueryService
 from .state import Settings, write_json
 
+if sys.platform == "win32":
+    from win32com.client import GetObject
 
 WEB_DIRECTORY = Path(__file__).with_name("web")
-IDLE_SECONDS = 1800
 
 
 class QuietRequestHandler(WSGIRequestHandler):
@@ -42,21 +42,9 @@ def start_config(settings: Settings, open_browser: bool = True) -> dict:
                     sys.executable, "-I", "-m", "geo_query", "--workspace", str(settings.workspace),
                     "_serve-config", invitation,
                 ]
-                process_options = {"start_new_session": True}
-                if sys.platform == "win32":
-                    process_options = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
-                child = subprocess.Popen(
-                    command,
-                    cwd=settings.workspace,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    **process_options,
-                )
+                launch_config_service(settings, command)
                 deadline = time.monotonic() + 12
                 while time.monotonic() < deadline:
-                    if child.poll() is not None:
-                        raise GeoError("config_launch_failed", "本机配置页启动失败。")
                     session = read_session(session_file)
                     if session.get("invitation") == invitation and active_session(settings, session):
                         break
@@ -72,6 +60,31 @@ def start_config(settings: Settings, open_browser: bool = True) -> dict:
     return {"status": "configuration_open", "url": url, "workspace": str(settings.workspace)}
 
 
+def launch_config_service(settings: Settings, command: list[str]) -> None:
+    if sys.platform == "win32":
+        wmi = GetObject("winmgmts:root/cimv2")
+        process = wmi.Get("Win32_Process")
+        startup = wmi.Get("Win32_ProcessStartup").SpawnInstance_()
+        startup.Properties_.Item("CreateFlags").Value = subprocess.DETACHED_PROCESS
+        arguments = process.Methods_.Item("Create").InParameters.SpawnInstance_()
+        arguments.Properties_.Item("CommandLine").Value = subprocess.list2cmdline(command)
+        arguments.Properties_.Item("CurrentDirectory").Value = str(settings.workspace)
+        arguments.Properties_.Item("ProcessStartupInformation").Value = startup
+        result = process.ExecMethod_("Create", arguments).Properties_.Item("ReturnValue").Value
+        if result != 0:
+            raise GeoError("config_launch_failed", f"本机配置页启动失败（Windows 错误 {result}）。")
+        return
+
+    label = f"io.github.kaede31.geo-query.config.{settings.workspace_key}"
+    launchctl = "/bin/launchctl"
+    existing = subprocess.run(
+        [launchctl, "list", label], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if existing.returncode == 0:
+        subprocess.run([launchctl, "remove", label], check=True)
+    subprocess.run([launchctl, "submit", "-l", label, "--", *command], check=True)
+
+
 def read_session(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
@@ -81,7 +94,7 @@ def read_session(path: Path) -> dict:
 
 def active_session(settings: Settings, session: dict) -> bool:
     url = session.get("url", "")
-    if session.get("executable") != sys.executable or not re.fullmatch(
+    if session.get("persistent") is not True or session.get("executable") != sys.executable or not re.fullmatch(
         r"http://127\.0\.0\.1:\d{1,5}/[A-Za-z0-9_-]+/", url
     ):
         return False
@@ -102,18 +115,14 @@ def serve_config(settings: Settings, invitation: str, port: int = 0) -> None:
     app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
     root = f"/{invitation}"
     origin = ""
-    last_request = time.monotonic()
 
     @app.before_request
     def check_request():
-        nonlocal last_request
         if request.host != urlsplit(origin).netloc:
             abort(403)
         if request.method == "POST":
             if request.headers.get("Origin") != origin or not request.is_json:
                 abort(403)
-        if request.path.startswith(f"{root}/") and request.path != f"{root}/health":
-            last_request = time.monotonic()
 
     @app.after_request
     def response_headers(response):
@@ -188,15 +197,12 @@ def serve_config(settings: Settings, invitation: str, port: int = 0) -> None:
     session_file = settings.directory / "configuration.json"
     write_json(
         session_file,
-        {"invitation": invitation, "url": f"{origin}{root}/", "executable": sys.executable},
+        {
+            "invitation": invitation, "url": f"{origin}{root}/",
+            "executable": sys.executable, "persistent": True,
+        },
     )
 
-    def stop_when_idle():
-        while time.monotonic() - last_request < IDLE_SECONDS:
-            time.sleep(5)
-        server.shutdown()
-
-    threading.Thread(target=stop_when_idle, daemon=True).start()
     try:
         server.serve_forever()
     finally:
