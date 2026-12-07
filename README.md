@@ -14,16 +14,16 @@
 
 豆包工作需要客户端支持项目级 Skill 发现。三个入口在普通本机任务选择器中的表现以相应客户端版本的实测为准。
 
-助手在单独的目录克隆仓库，再运行安装器。将 `项目工作区` 替换为用户当前工作区的路径。Git 用于获取源码，`uv` 自动准备 Python 3.12 和项目依赖。缺少 `uv` 时由助手按 [官方说明](https://docs.astral.sh/uv/getting-started/installation/) 准备。
+助手在目标工作区执行安装命令。`uv` 自动准备 Python 3.12 和项目依赖。缺少 `uv` 时由助手按 [官方说明](https://docs.astral.sh/uv/getting-started/installation/) 准备。
 
 ~~~text
-git clone --depth 1 https://github.com/kaede31/geo-query.git geo-query-source
-uv run --no-project geo-query-source/install.py --workspace "项目工作区" --client Codex
+curl --fail --location --create-dirs --header "Accept: application/vnd.github.raw+json" --header "Cache-Control: no-cache" --output .geo-query/install.py "https://api.github.com/repos/kaede31/geo-query/contents/install.py?ref=main"
+uv run --no-project .geo-query/install.py --workspace . --client Codex
 ~~~
 
 WorkBuddy 使用 `--client WorkBuddy`。豆包工作使用 `--client Doubao`，并通过 `--project-skill-path` 指定该客户端已验证的项目级 Skill 目录，路径相对于工作区。
 
-安装器把这次克隆的提交安装到目标工作区，并登记这个提交编号。在目标工作区运行 `uv run --no-project .geo-query/run.py config` 打开配置台。更新时重新克隆仓库，向同一个工作区运行同一安装命令。
+安装器从 GitHub 下载当前提交对应的项目源码，安装到目标工作区并登记提交编号。在目标工作区运行 `uv run --no-project .geo-query/run.py config` 打开配置台。更新时在同一个工作区再次执行上面的安装流程。
 
 在识别当前工作区 Skill 的客户端中，可分别调用这三个入口。Codex 使用 GEO 问数台、问数台配置、问数台报告的显示名称。其他客户端的界面可能显示相应标识 geo-query、geo-query-config 或 geo-query-report。
 

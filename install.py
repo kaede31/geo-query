@@ -7,15 +7,24 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+from urllib.request import Request, urlopen
 
 from filelock import FileLock
 
 
-REPOSITORY = Path(__file__).resolve().parent
+REPOSITORY = "kaede31/geo-query"
+GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
+GITHUB_HEADERS = {
+    "User-Agent": "GEOQuery-installer",
+    "Accept": "application/vnd.github+json",
+    "Cache-Control": "no-cache",
+}
 SKILLS = ("geo-query", "geo-query-config", "geo-query-report")
 SKILL_MARKER = ".geo-query-installed"
 CLIENT_SKILLS = {"Codex": ".agents/skills", "WorkBuddy": ".codebuddy/skills"}
@@ -44,6 +53,15 @@ def write_file(path: Path, content: bytes) -> None:
             temporary.unlink(missing_ok=True)
 
 
+def github_revision() -> str:
+    request = Request(f"{GITHUB_API}/commits/main", headers=GITHUB_HEADERS)
+    with urlopen(request, timeout=30) as response:
+        revision = json.load(response)["sha"]
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("无法确定 GitHub 源码的提交编号。")
+    return revision
+
+
 def install_source(source: Path, revision: str) -> None:
     if not source.is_dir():
         source.parent.mkdir(parents=True, exist_ok=True)
@@ -51,17 +69,22 @@ def install_source(source: Path, revision: str) -> None:
             staging = Path(directory).resolve(strict=True)
             if staging.parent != source.parent.resolve(strict=True):
                 raise ValueError("源码暂存目录不在安装目录内。")
-            archive = staging / "source.tar"
-            subprocess.run(
-                ["git", "-C", str(REPOSITORY), "archive", "--format=tar", "-o", str(archive), revision],
-                check=True,
+            archive = staging / "source.tar.gz"
+            request = Request(
+                f"https://codeload.github.com/{REPOSITORY}/tar.gz/{revision}",
+                headers={"User-Agent": GITHUB_HEADERS["User-Agent"]},
             )
-            unpacked = staging / "source"
-            with tarfile.open(archive) as bundle:
-                bundle.extractall(unpacked, filter="data")
+            with urlopen(request, timeout=60) as response, archive.open("wb") as file:
+                shutil.copyfileobj(response, file)
+            with tarfile.open(archive, "r:gz") as bundle:
+                bundle.extractall(staging, filter="data")
+            unpacked = staging / f"geo-query-{revision}"
+            if not (unpacked / "pyproject.toml").is_file():
+                raise ValueError("下载的源码与 GitHub 提交不符。")
             unpacked.rename(source)
 
     environment = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(source / ".venv")}
+    environment.pop("VIRTUAL_ENV", None)
     subprocess.run(
         ["uv", "sync", "--locked", "--no-dev", "--python", "3.12", "--project", str(source)],
         env=environment,
@@ -89,16 +112,12 @@ def install(workspace: Path, selected_skills: str) -> dict:
     manifest = workspace_path(workspace, ".geo-query/install.json")
     launcher = workspace_path(workspace, ".geo-query/run.py")
     lock = workspace_path(workspace, ".geo-query/install.lock")
-    revision = subprocess.check_output(
-        ["git", "-C", str(REPOSITORY), "rev-parse", "--verify", "HEAD"], text=True,
-    ).strip()
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise ValueError("无法确定 GitHub 源码的提交编号。")
-    source = workspace_path(workspace, f".geo-query/sources/{revision}")
-    workspace_path(workspace, f".geo-query/sources/{revision}/.venv")
     local.mkdir(parents=True, exist_ok=True)
 
     with FileLock(lock, timeout=30):
+        revision = github_revision()
+        source = workspace_path(workspace, f".geo-query/sources/{revision}")
+        workspace_path(workspace, f".geo-query/sources/{revision}/.venv")
         roots = skill_roots(workspace, manifest, selected_skills)
         install_source(source, revision)
         write_file(launcher, (source / "scripts" / "run.py").read_bytes())
@@ -131,6 +150,8 @@ def main() -> None:
     parser.add_argument("--client", choices=("Codex", "WorkBuddy", "Doubao"), default="Codex")
     parser.add_argument("--project-skill-path")
     args = parser.parse_args()
+    if sys.platform not in ("win32", "darwin"):
+        parser.error("GEO 问数台支持 Windows 和 macOS。")
     workspace = args.workspace.resolve(strict=True)
     if not workspace.is_dir():
         parser.error("请选择工作区目录。")
