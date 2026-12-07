@@ -48,7 +48,7 @@ def run(args, settings: Settings) -> int:
     service = QueryService(settings)
     if args.command == "config-feishu":
         if sys.stdin is None or not sys.stdin.isatty():
-            raise GeoError("terminal_required", "请在 Windows 终端中运行 config-feishu 并输入飞书连接信息。")
+            raise GeoError("terminal_required", "请在本机终端中运行 config-feishu 并输入飞书连接信息。")
         current = service.status()["feishu"]
         saved_hint = "（回车使用已保存值）" if current["configured"] else ""
         default_hint = saved_hint or "（回车使用默认值）"
@@ -140,7 +140,7 @@ def content_tracking_report(args, settings: Settings, service: QueryService) -> 
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="geo-query", description="GEO 问数台 Windows 本机程序")
+    root = argparse.ArgumentParser(prog="geo-query", description="GEO 问数台本机程序")
     root.add_argument("--workspace", type=Path, default=Path.cwd(), help="安装项目的工作区")
     commands = root.add_subparsers(
         dest="command", required=True,
@@ -152,7 +152,7 @@ def parser() -> argparse.ArgumentParser:
     config = commands.add_parser("config", help="打开本机配置页")
     config.add_argument("--no-open", action="store_true", help="返回配置网址")
     commands.add_parser("config-feishu", help="在本机终端设置此工作区的飞书连接")
-    commands.add_parser("save-feishu-default", help="将此工作区的飞书连接保存为当前 Windows 用户的默认设置")
+    commands.add_parser("save-feishu-default", help="将此工作区的飞书连接保存为当前系统用户的默认设置")
     projects = commands.add_parser("projects", help="列出 Winndoo 账号可读取的项目")
     projects.add_argument("--favorites", action="store_true", help="只列出可访问的常用项目")
 

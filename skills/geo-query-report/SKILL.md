@@ -5,14 +5,14 @@ description: 为具体 GEO 项目生成 GEO发布分析报告，或按工作区�
 
 # 问数台报告
 
-从当前 Skill 文件向上定位含有 .geo-query/install.json 的安装工作区，在该工作区内使用 .geo-query/run.ps1。先运行 status --open。程序打开配置页时，等待用户在页面保存 Winndoo 登录信息。
+从当前 Skill 文件向上定位含有 `.geo-query/run.py` 的安装工作区，在该工作区内通过 `uv run --no-project .geo-query/run.py` 运行问数台命令。先运行 `status --open`。程序打开配置页时，等待用户在页面保存 Winndoo 登录信息。
 
 确认 Winndoo 项目。对话已确定项目时沿用该项目。用户未指定项目时用 projects --favorites 查看常用项目，结果为空时再用 projects。只有一个候选时使用该项目，有多个候选时请用户选择。多个指定项目分别生成报告。
 
 用户说「帮我生成某个项目的 GEO发布分析报告」或指定「内容追踪报告」模板时，在安装工作区运行下方命令。
 
-~~~powershell
-& .\.geo-query\run.ps1 report --type content-tracking-report --project '项目全名'
+~~~text
+uv run --no-project .geo-query/run.py report --type content-tracking-report --project "项目全名"
 ~~~
 
 省略日期时直接使用默认周期，报告带上截至最新有记录的监测日的最近 30 天数据，打开时显示最近 7 天。页面可切换最近 7 天、最近 15 天和最近一个月。用户指定具体周期时，在同一命令传入 `--from` 和 `--to`。日期使用 YYYY-MM-DD，起止两天均计入。「上周」按用户当前时区的上一自然周计算，从周一到周日。

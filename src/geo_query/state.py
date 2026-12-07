@@ -2,30 +2,43 @@ import base64
 import hashlib
 import json
 import os
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import win32crypt
 from filelock import FileLock, Timeout
-from pywintypes import error as WindowsError
+
+if sys.platform == "win32":
+    import win32crypt
+    from pywintypes import error as WindowsError
+elif sys.platform == "darwin":
+    from cryptography.fernet import Fernet, InvalidToken
+    from keyring.backends.macOS import Keyring
+    from keyring.errors import KeyringError
 
 from .errors import GeoError
 
 
 SETTINGS_VERSION = 2
 DEFAULT_FEISHU_ENTROPY = hashlib.sha256(b"GEOQuery/feishu-defaults/v1").digest()
+KEYCHAIN_SERVICE = "GEOQuery"
 
 
 class Settings:
     def __init__(self, workspace: Path):
         self.workspace = workspace.resolve(strict=True)
         if not self.workspace.is_dir():
-            raise GeoError("invalid_workspace", "请选择一个 Windows 工作区目录。")
+            raise GeoError("invalid_workspace", "请选择一个工作区目录。")
         scope = os.path.normcase(str(self.workspace)).encode("utf-8")
         self.workspace_key = hashlib.sha256(scope).hexdigest()
-        self.root = Path(os.environ["LOCALAPPDATA"]) / "GEOQuery"
+        if sys.platform == "win32":
+            self.root = Path(os.environ["LOCALAPPDATA"]) / "GEOQuery"
+        elif sys.platform == "darwin":
+            self.root = Path.home() / "Library" / "Application Support" / "GEOQuery"
+        else:
+            raise GeoError("unsupported_platform", "GEO 问数台支持 Windows 和 macOS。")
         self.directory = self.root / self.workspace_key
         self.file = self.directory / "settings.json"
         self.feishu_projects_file = self.directory / "feishu-projects.json"
@@ -96,6 +109,9 @@ class Settings:
 
     def protect(self, value: str, *, user_default: bool = False) -> str:
         entropy = DEFAULT_FEISHU_ENTROPY if user_default else self._entropy
+        if sys.platform == "darwin":
+            cipher = self._keychain_cipher(entropy, create=True)
+            return cipher.encrypt(value.encode("utf-8")).decode("ascii")
         try:
             encrypted = win32crypt.CryptProtectData(
                 value.encode("utf-8"), "GEO Query", entropy, None, None, 1
@@ -106,12 +122,36 @@ class Settings:
 
     def unprotect(self, value: str, *, user_default: bool = False) -> str:
         entropy = DEFAULT_FEISHU_ENTROPY if user_default else self._entropy
+        if sys.platform == "darwin":
+            cipher = self._keychain_cipher(entropy, create=False)
+            try:
+                return cipher.decrypt(value.encode("ascii")).decode("utf-8")
+            except (InvalidToken, UnicodeError) as exc:
+                raise GeoError("credential_error", "macOS 无法读取这项凭据。请在配置页重新保存。") from exc
         try:
             blob = base64.b64decode(value, validate=True)
             _, clear = win32crypt.CryptUnprotectData(blob, entropy, None, None, 1)
             return clear.decode("utf-8")
         except (ValueError, WindowsError) as exc:
             raise GeoError("credential_error", "Windows 无法读取这项凭据。请在配置页重新保存。") from exc
+
+    def _keychain_cipher(self, entropy: bytes, *, create: bool):
+        account = entropy.hex()
+        self.root.mkdir(parents=True, exist_ok=True)
+        try:
+            with FileLock(str(self.root / "keychain.lock"), timeout=5):
+                keychain = Keyring()
+                key = keychain.get_password(KEYCHAIN_SERVICE, account)
+                if key is None:
+                    if not create:
+                        raise GeoError("credential_error", "钥匙串中缺少加密密钥。请在配置页重新保存连接。")
+                    key = Fernet.generate_key().decode("ascii")
+                    keychain.set_password(KEYCHAIN_SERVICE, account, key)
+                return Fernet(key)
+        except Timeout as exc:
+            raise GeoError("settings_busy", "本机正在保存应用凭据，请稍后重试。") from exc
+        except (KeyringError, ValueError) as exc:
+            raise GeoError("credential_error", "无法读取或保存 macOS 钥匙串中的密钥。") from exc
 
 
 def feishu_target_key(connection: dict) -> list:

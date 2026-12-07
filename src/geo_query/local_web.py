@@ -1,11 +1,11 @@
 import json
-import os
 import re
 import secrets
 import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,17 +38,20 @@ def start_config(settings: Settings, open_browser: bool = True) -> dict:
             session = read_session(session_file)
             if not active_session(settings, session):
                 invitation = secrets.token_urlsafe(24)
-                command = [sys.executable]
-                if not getattr(sys, "frozen", False):
-                    command.extend(("-m", "geo_query"))
-                command.extend(("--workspace", str(settings.workspace), "_serve-config", invitation))
+                command = [
+                    sys.executable, "-I", "-m", "geo_query", "--workspace", str(settings.workspace),
+                    "_serve-config", invitation,
+                ]
+                process_options = {"start_new_session": True}
+                if sys.platform == "win32":
+                    process_options = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
                 child = subprocess.Popen(
                     command,
                     cwd=settings.workspace,
-                    creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
+                    **process_options,
                 )
                 deadline = time.monotonic() + 12
                 while time.monotonic() < deadline:
@@ -65,7 +68,7 @@ def start_config(settings: Settings, open_browser: bool = True) -> dict:
 
     url = session["url"]
     if open_browser:
-        os.startfile(url)
+        webbrowser.open(url)
     return {"status": "configuration_open", "url": url, "workspace": str(settings.workspace)}
 
 
