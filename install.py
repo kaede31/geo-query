@@ -27,7 +27,11 @@ GITHUB_HEADERS = {
 }
 SKILLS = ("geo-query", "geo-query-config", "geo-query-report")
 SKILL_MARKER = ".geo-query-installed"
-CLIENT_SKILLS = {"Codex": ".agents/skills", "WorkBuddy": ".workbuddy/skills"}
+CLIENT_SKILLS = {
+    "Codex": ".agents/skills",
+    "WorkBuddy": ".workbuddy/skills",
+    "Doubao": ".agents/skills",
+}
 
 
 def workspace_path(workspace: Path, relative: str) -> Path:
@@ -147,7 +151,7 @@ def install(workspace: Path, selected_skills: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description="从 GitHub 源码安装 GEO 问数台")
     parser.add_argument("--workspace", type=Path, default=Path.cwd())
-    parser.add_argument("--client", choices=("Codex", "WorkBuddy", "Doubao"), default="Codex")
+    parser.add_argument("--client", choices=tuple(CLIENT_SKILLS), default="Codex")
     parser.add_argument("--project-skill-path")
     args = parser.parse_args()
     if sys.platform not in ("win32", "darwin"):
@@ -155,9 +159,7 @@ def main() -> None:
     workspace = args.workspace.resolve(strict=True)
     if not workspace.is_dir():
         parser.error("请选择工作区目录。")
-    selected_skills = args.project_skill_path or CLIENT_SKILLS.get(args.client)
-    if not selected_skills:
-        parser.error("请通过 --project-skill-path 指定客户端的工作区 Skill 目录。")
+    selected_skills = args.project_skill_path or CLIENT_SKILLS[args.client]
     print(json.dumps(install(workspace, selected_skills), ensure_ascii=True))
 
 
