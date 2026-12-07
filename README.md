@@ -9,7 +9,7 @@
 | 客户端 | 工作区 Skill 位置 |
 | --- | --- |
 | Codex | .agents/skills |
-| WorkBuddy | .codebuddy/skills。适用接入 CodeBuddy 项目配置的代码开发任务 |
+| WorkBuddy | .workbuddy/skills |
 | 豆包工作 | 通过 `--project-skill-path` 指定当前客户端已经验证会加载的项目内 Skill 目录 |
 
 豆包工作需要客户端支持项目级 Skill 发现。三个入口在普通本机任务选择器中的表现以相应客户端版本的实测为准。
@@ -21,7 +21,7 @@ curl --fail --location --create-dirs --header "Accept: application/vnd.github.ra
 uv run --no-project .geo-query/install.py --workspace . --client Codex
 ~~~
 
-WorkBuddy 使用 `--client WorkBuddy`。豆包工作使用 `--client Doubao`，并通过 `--project-skill-path` 指定该客户端已验证的项目级 Skill 目录，路径相对于工作区。
+WorkBuddy 桌面端使用 `--client WorkBuddy`。使用 WorkBuddy Code CLI 时，可以加上 `--project-skill-path .codebuddy/skills`。豆包工作使用 `--client Doubao`，并通过 `--project-skill-path` 指定该客户端已验证的项目级 Skill 目录，路径相对于工作区。
 
 安装器从 GitHub 下载当前提交对应的项目源码，安装到目标工作区并登记提交编号。在目标工作区运行 `uv run --no-project .geo-query/run.py config` 打开配置台。更新时在同一个工作区再次执行上面的安装流程。
 

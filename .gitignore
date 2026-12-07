@@ -10,5 +10,8 @@
 /.codebuddy/skills/geo-query/
 /.codebuddy/skills/geo-query-config/
 /.codebuddy/skills/geo-query-report/
+/.workbuddy/skills/geo-query/
+/.workbuddy/skills/geo-query-config/
+/.workbuddy/skills/geo-query-report/
 __pycache__/
 *.egg-info/

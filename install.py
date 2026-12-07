@@ -27,7 +27,7 @@ GITHUB_HEADERS = {
 }
 SKILLS = ("geo-query", "geo-query-config", "geo-query-report")
 SKILL_MARKER = ".geo-query-installed"
-CLIENT_SKILLS = {"Codex": ".agents/skills", "WorkBuddy": ".codebuddy/skills"}
+CLIENT_SKILLS = {"Codex": ".agents/skills", "WorkBuddy": ".workbuddy/skills"}
 
 
 def workspace_path(workspace: Path, relative: str) -> Path:
